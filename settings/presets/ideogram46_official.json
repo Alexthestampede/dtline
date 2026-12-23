@@ -28,5 +28,5 @@
   "controls": [],
   "width": 1024,
   "height": 1024,
-  "notes": "Normalized from a user-provided official Draw Things export (source: source_exports/ideogram46_official.txt). The captured seed and model filename were intentionally omitted: pass the live server model filename to ImageGenerationConfig.from_preset() and override seed explicitly when reproducibility is needed."
+  "notes": "Normalized from a user-provided official Draw Things export (source: source_exports/ideogram46_official.txt). The captured seed and model filename were intentionally omitted: pass the live server model filename to ImageGenerationConfig.from_preset() and override seed explicitly when reproducibility is needed. Verified live on .150 with ideogram_4.6_dev_i4x.ckpt (model file is unlisted in server metadata but present on disk): 12 steps, CFG 1, shift 3.85, 1024x1024."
 }

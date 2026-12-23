@@ -27,5 +27,5 @@
   "controls": [],
   "width": 1024,
   "height": 1024,
-  "notes": "Normalized from a user-provided official Draw Things export (source: source_exports/anima29_official.txt). The captured seed and model filename were intentionally omitted: pass the live server model filename to ImageGenerationConfig.from_preset() and override seed explicitly when reproducibility is needed."
+  "notes": "Normalized from a user-provided official Draw Things export (source: source_exports/anima29_official.txt). The captured seed and model filename were intentionally omitted: pass the live server model filename to ImageGenerationConfig.from_preset() and override seed explicitly when reproducibility is needed. Verified live on .150 with novamatuream_v2029b_i8x.ckpt (display: novaMatureAM_v2029B): 30 steps, CFG 4, shift 3.158 + rds, 1024x1024."
 }
