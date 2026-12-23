@@ -91,6 +91,22 @@ ref = ReferenceImage(
 
 The `shuffle` type VAE-encodes references as visual tokens — required for Klein models to produce actual subject content vs generic style transfer.
 
+### Model Family / Version Detection
+
+Server metadata carries a `version` field (upstream ModelVersion) that is the
+reliable discriminator when display names look alike. Example: **Anima 1.x is
+`cosmos2.5_2b`, Anima 2.9 is `cosmos2.5_2.9b`** — same VAE
+(`qwen_image_vae_f16`), same text encoder (`qwen_3_0.6b_q8p`), same
+`default_scale`, so nothing else tells them apart. LoRAs are not
+interchangeable across those versions (they import differently and mixing
+fails).
+
+```bash
+dtline info "<model name>"   # prints name/file/version/modifier/scale/VAE/text encoder
+```
+
+Check `version` before applying a LoRA built for a different Anima generation.
+
 ### LoRAs
 
 - `--lora` accepts display name OR full filename (extension required for direct file use)

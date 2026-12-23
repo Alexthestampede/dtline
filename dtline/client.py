@@ -361,13 +361,30 @@ class DtlineClient:
             raise connection_error(str(e)) from e
 
     def get_model_info(self, model_name: str) -> dict:
+        """Return server metadata for a model.
+
+        Surfaces the fields that distinguish model families/versions — e.g.
+        Anima 1.x is `cosmos2.5_2b` while Anima 2.9 is `cosmos2.5_2.9b`
+        (same VAE and text encoder, so `version` is the discriminator).
+        """
+        resolved = self._resolve_model_name(model_name)
+        for m in self._fetch_model_metadata():
+            if m.get("file") in (resolved, model_name) or m.get("name") in (model_name, resolved):
+                info = {k: v for k, v in m.items() if k != "converted"}
+                note = info.get("note")
+                if isinstance(note, str) and len(note) > 400:
+                    info["note"] = note[:400] + "…"
+                # Put the discriminating fields first, then everything else
+                priority = ["name", "file", "version", "modifier", "default_scale",
+                            "autoencoder", "text_encoder", "frames_per_second", "note"]
+                ordered = {k: info[k] for k in priority if k in info}
+                ordered.update({k: v for k, v in info.items() if k not in ordered})
+                return ordered
+        # Fall back to the flat listing (files can exist on disk unregistered)
         models, _ = self.list_models()
-        if model_name not in models:
-            raise model_not_found(model_name)
-        return {
-            "name": model_name,
-            "available": True,
-        }
+        if model_name in models or resolved != model_name:
+            return {"name": model_name, "available": True}
+        raise model_not_found(model_name)
 
     def generate(
         self,
