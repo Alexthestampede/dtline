@@ -31,7 +31,8 @@ DTgRPCconnector/         # gRPC client library (subdirectory, not pip)
 
 settings/               # Configuration presets
 ├── config.json         # User settings (gitignored)
-├── presets/*.json      # Model presets (34 files, incl. video + expander presets)
+├── presets/*.json      # Model presets (36 files, incl. video + expander presets)
+│                       # DTgRPCconnector/preset_data mirrors this dir: keep both in sync
 └── negative_prompts/*.json
 ```
 

@@ -17,15 +17,19 @@ A comprehensive Python client library for the [Draw Things](https://drawthings.a
 - **Model Discovery**: List and browse available models and LoRAs
 - **Streaming Progress**: Real-time progress updates during generation
 - **Advanced Config**: FLUX guidance embed, separate text encoders, TeaCache, tiled diffusion/decoding, video generation, stage 2, causal inference, compression artifacts, and more
+- **Bundled Generation Presets**: 36 recipes, including the 34-file DTLine snapshot plus official Ideogram 4.6 and Anima 2.9 exports, covering SD 1.5/SDXL, FLUX, Qwen, Pony, Krea 2, MiniMax H3, MOSS, and LTX video
 
 ## Requirements
 
 ```bash
-pip install grpcio grpcio-tools flatbuffers fpzip Pillow numpy
+pip install grpcio grpcio-tools "flatbuffers>=24.3.0" fpzip Pillow numpy
 
 # Optional, for video assembly (LTX 2.3)
 pip install imageio imageio-ffmpeg
 ```
+
+FlatBuffers 24.3.0 or newer avoids the obsolete `imp` dependency that can be
+selected by ARM package indexes and break under Python 3.13+.
 
 ## TLS Certificate — Required for Secure Connections
 
@@ -63,6 +67,25 @@ python examples/generate_image.py "sunset over mountains" \
   --steps 30 \
   --output sunset.png \
   --negative "blurry, bad quality"
+```
+
+### Generation Presets
+
+Use a bundled DTLine recipe and supply the exact model filename advertised by
+your server. Explicit keyword arguments override preset values:
+
+```python
+from drawthings_client import DrawThingsClient, ImageGenerationConfig
+
+config = ImageGenerationConfig.from_preset(
+    "krea2_turbo",
+    model="krea_2_turbo_q6p.ckpt",  # check examples/list_models.py
+    seed=42,                        # optional override
+)
+
+with DrawThingsClient("server.example.com:7859", insecure=False) as client:
+    images = client.generate_image("a windswept lighthouse at dawn", config)
+    client.save_images(images, output_dir="output", prefix="lighthouse")
 ```
 
 ### Edit / Kontext Models (e.g., Flux Klein)
@@ -245,6 +268,7 @@ client = DrawThingsClient(
     verify_ssl=False,        # True to verify CA chain, False to accept any cert
     ssl_cert_path=None,      # Path to custom CA cert PEM (for self-signed certs)
     enable_compression=False,
+    max_send_message_length=256 * 1024 * 1024,  # large multi-reference requests
 )
 ```
 
@@ -428,6 +452,11 @@ config = ImageGenerationConfig(
     uses_sol_attention=False,       # Sol attention (FLUX.2 Klein etc.)
     sol_attention_start=2,
     sol_attention_tau=0.5,
+    snapback=False,                 # Snapback correction (slots 92-96)
+    snapback_pixel_difference=15.0,
+    snapback_blur=8.0,
+    snapback_feather=60.0,
+    snapback_shade_match=True,
 
     # --- Misc ---
     zero_negative_prompt=False,
@@ -441,6 +470,36 @@ config = ImageGenerationConfig(
     controls=[],                    # List[ControlNetConfig]
 )
 ```
+
+### Generation Presets
+
+```python
+from presets import get_preset, list_presets, load_preset
+
+# Filename stems and display names are accepted, case-insensitively.
+for preset in list_presets():
+    print(preset.key, preset.name, preset.description)
+
+preset = get_preset("Pony/SDXL (Official)")
+config = preset.to_config(
+    model="your_pony_model.ckpt",
+    width=1024,
+    height=1024,
+    seed=1234,
+)
+
+# Custom JSON files use the same DTLine / Draw Things schema.
+custom = load_preset("my_preset.json")
+config = custom.to_config(model="your_model.ckpt", steps=20)
+```
+
+Presets without explicit `width`/`height` use a square `base_resolution`.
+Overrides replace preset values, including bundled `loras` and `controls`.
+`prompt_expander_system` is available as metadata on presets that need prompt
+expansion; calling an LLM to perform that expansion remains the application's
+responsibility.
+
+The catalog source and snapshot commit are recorded in `preset_data/SOURCE.md`.
 
 ---
 
@@ -522,10 +581,18 @@ ReferenceImage(
     image="reference.jpg",  # PIL Image, file path str, or bytes
     weight=1.0,             # 0.0–1.0 influence weight
     hint_type="shuffle",    # "shuffle" (edit models), "ipadapterplus", "ipadapterfull"
+    width=None,             # None = native image width
+    height=None,            # None = native image height; set both to resize
 )
 ```
 
 Pass a list to `generate_image(..., reference_images=[...])`. For edit/kontext models use `hint_type="shuffle"` with `strength=1.0`.
+
+References are encoded at their **native dimensions by default**, not resized to
+the output canvas. This avoids huge tensors for high-resolution models such as
+MiniMax H3 Image. The default 256 MB gRPC send allowance supports multi-image
+requests; canvas inputs and masks are still resized to `config.width` ×
+`config.height`.
 
 ---
 
@@ -704,6 +771,8 @@ gRPC/
 ├── __init__.py
 ├── drawthings_client.py         # Main client: DrawThingsClient, ImageGenerationConfig,
 │                                #   LoRAConfig, ControlNetConfig, ReferenceImage, GenerationResult
+├── presets.py                   # Preset lookup and ImageGenerationConfig conversion
+├── preset_data/                 # 35 bundled generation presets + source records
 ├── model_metadata.py            # Model discovery / latent size detection
 ├── tensor_decoder.py            # Decode CCV tensors to PNG (auto-detects fpzip) + audio tensors
 ├── tensor_encoder.py            # Encode images to CCV tensor format
@@ -790,6 +859,7 @@ Times measured on an NVIDIA GPU with `--cpu-offload` enabled.
 - **Draw Things Community** - [drawthingsai/draw-things-community](https://github.com/drawthingsai/draw-things-community) - protocol definitions and community resources
 - **Swift gRPC Reference Client** - [euphoriacyberware-ai/DT-gRPC-Swift-Client](https://github.com/euphoriacyberware-ai/DT-gRPC-Swift-Client) - instrumental in understanding the correct tensor encoding for edit/kontext models, particularly the uncompressed float16 `ImageHelpers.imageToDTTensor()` implementation
 - **TypeScript Client** - [kcjerrell/dt-grpc-ts](https://github.com/kcjerrell/dt-grpc-ts) - helpful reference for tensor decoding
+- **DTLine** - [Alexthestampede/dtline](https://github.com/Alexthestampede/dtline) - source of the bundled generation preset catalog
 
 ## License
 

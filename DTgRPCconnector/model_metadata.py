@@ -112,6 +112,7 @@ class ModelMetadata:
             'cosmos2.5_2b': 64,
             'cosmos2.5_2.9b': 64,
             'ideogram_4': 64,
+            'ideogram_4.6': 64,
             'krea_2': 64,
             'hidream_i1': 64,
             'hidream_o1': 64,

@@ -5,6 +5,7 @@ Practical code examples for all major features of the Draw Things gRPC Python cl
 ## Table of Contents
 
 - [Text-to-Image Generation](#text-to-image-generation)
+  - [Generation Presets](#generation-presets)
 - [Edit and Kontext Models](#edit-and-kontext-models)
 - [Reference Images / Moodboard](#reference-images--moodboard)
 - [Inpainting](#inpainting)
@@ -56,6 +57,49 @@ with DrawThingsClient("server.example.com:7859", insecure=False, verify_ssl=Fals
     )
     client.save_images(images, output_dir="output", prefix="puppy")
 ```
+
+### Generation Presets
+
+The bundled catalog contains 35 recipes: the 34-file DTLine snapshot plus an
+official Ideogram 4.6 export. Use
+`ImageGenerationConfig.from_preset()` with the exact model filename from
+`examples/list_models.py`; any explicit keyword overrides the preset:
+
+```python
+from drawthings_client import DrawThingsClient, ImageGenerationConfig
+
+config = ImageGenerationConfig.from_preset(
+    "ponysdxl_official",          # numeric sampler and clip_skip=2 included
+    model="your_pony_model.ckpt",
+    seed=1234,
+    width=1024,
+    height=1024,
+)
+
+with DrawThingsClient("server.example.com:7859", insecure=False) as client:
+    images = client.generate_image(
+        "watercolor painting of a fox in a snowy forest",
+        config=config,
+        negative_prompt="blurry, low detail",
+    )
+    client.save_images(images, output_dir="output", prefix="fox")
+```
+
+Browse recipes or load a custom JSON file with the same schema:
+
+```python
+from presets import list_presets, load_preset
+
+for preset in list_presets():
+    print(f"{preset.key}: {preset.description}")
+
+custom = load_preset("my_preset.json")
+config = custom.to_config(model="your_model.ckpt", steps=20)
+```
+
+Presets with LoRAs construct `LoRAConfig` entries automatically. The referenced
+LoRA file must exist on the server. Presets with `prompt_expander_system` expose
+that text as metadata, but the application must perform any LLM expansion.
 
 ### FLUX Schnell (Ultra-Fast)
 
@@ -251,6 +295,17 @@ with DrawThingsClient("server.example.com:7859", insecure=False, verify_ssl=Fals
     )
     client.save_images(images, output_dir="output", prefix="moodboard_edit")
 ```
+
+References keep their native dimensions by default, even when the output canvas
+is larger. To resize an individual reference, set both dimensions:
+
+```python
+ReferenceImage(image="person.png", width=768, height=1024)
+```
+
+Canvas `input_image` and `mask_image` tensors still use the configured output
+size. The client's default 256 MB send limit accommodates multi-reference
+requests; it can be changed with `DrawThingsClient(max_send_message_length=...)`.
 
 ### IP-Adapter Style References
 

@@ -159,13 +159,48 @@ class GenerationConfiguration(object):
             return self._tab.Get(flatbuffers.number_types.Float32Flags, o + self._tab.Pos)
         return 0.5
 
+    # Slot 92: snapback (bool, default false)
+    def Snapback(self):
+        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(188))
+        if o != 0:
+            return self._tab.Get(flatbuffers.number_types.BoolFlags, o + self._tab.Pos)
+        return False
+
+    # Slot 93: snapback_pixel_difference (float, default 15.0)
+    def SnapbackPixelDifference(self):
+        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(190))
+        if o != 0:
+            return self._tab.Get(flatbuffers.number_types.Float32Flags, o + self._tab.Pos)
+        return 15.0
+
+    # Slot 94: snapback_blur (float, default 8.0)
+    def SnapbackBlur(self):
+        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(192))
+        if o != 0:
+            return self._tab.Get(flatbuffers.number_types.Float32Flags, o + self._tab.Pos)
+        return 8.0
+
+    # Slot 95: snapback_feather (float, default 60.0)
+    def SnapbackFeather(self):
+        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(194))
+        if o != 0:
+            return self._tab.Get(flatbuffers.number_types.Float32Flags, o + self._tab.Pos)
+        return 60.0
+
+    # Slot 96: snapback_shade_match (bool, default true)
+    def SnapbackShadeMatch(self):
+        o = flatbuffers.number_types.UOffsetTFlags.py_type(self._tab.Offset(196))
+        if o != 0:
+            return self._tab.Get(flatbuffers.number_types.BoolFlags, o + self._tab.Pos)
+        return True
+
 
 # ============================================================================
-# Field count: 92 fields total (slots 0-91) matching config.fbs
+# Field count: 97 fields total (slots 0-96) matching config.fbs
 # ============================================================================
 
 def GenerationConfigurationStart(builder):
-    builder.StartObject(92)
+    builder.StartObject(97)
 
 def Start(builder):
     GenerationConfigurationStart(builder)
@@ -843,3 +878,38 @@ def GenerationConfigurationAddSolAttentionTau(builder, solAttentionTau):
 
 def AddSolAttentionTau(builder, solAttentionTau):
     GenerationConfigurationAddSolAttentionTau(builder, solAttentionTau)
+
+# --- Slot 92: snapback (bool, default false) ---
+def GenerationConfigurationAddSnapback(builder, snapback):
+    builder.PrependBoolSlot(92, snapback, 0)
+
+def AddSnapback(builder, snapback):
+    GenerationConfigurationAddSnapback(builder, snapback)
+
+# --- Slot 93: snapback_pixel_difference (float, default 15.0) ---
+def GenerationConfigurationAddSnapbackPixelDifference(builder, snapbackPixelDifference):
+    builder.PrependFloat32Slot(93, snapbackPixelDifference, 15.0)
+
+def AddSnapbackPixelDifference(builder, snapbackPixelDifference):
+    GenerationConfigurationAddSnapbackPixelDifference(builder, snapbackPixelDifference)
+
+# --- Slot 94: snapback_blur (float, default 8.0) ---
+def GenerationConfigurationAddSnapbackBlur(builder, snapbackBlur):
+    builder.PrependFloat32Slot(94, snapbackBlur, 8.0)
+
+def AddSnapbackBlur(builder, snapbackBlur):
+    GenerationConfigurationAddSnapbackBlur(builder, snapbackBlur)
+
+# --- Slot 95: snapback_feather (float, default 60.0) ---
+def GenerationConfigurationAddSnapbackFeather(builder, snapbackFeather):
+    builder.PrependFloat32Slot(95, snapbackFeather, 60.0)
+
+def AddSnapbackFeather(builder, snapbackFeather):
+    GenerationConfigurationAddSnapbackFeather(builder, snapbackFeather)
+
+# --- Slot 96: snapback_shade_match (bool, default true) ---
+def GenerationConfigurationAddSnapbackShadeMatch(builder, snapbackShadeMatch):
+    builder.PrependBoolSlot(96, snapbackShadeMatch, 1)
+
+def AddSnapbackShadeMatch(builder, snapbackShadeMatch):
+    GenerationConfigurationAddSnapbackShadeMatch(builder, snapbackShadeMatch)

@@ -74,9 +74,24 @@ If you have useful patterns or use cases:
 
 ## Testing
 
+Run the offline regression suites without a Draw Things server:
+
+```bash
+python tests/test_presets.py
+python tests/test_reference_images.py
+python tests/test_tensor_decoder.py
+```
+
+The optional audio-mux suite also needs `imageio`, `imageio-ffmpeg`, and FFprobe:
+
+```bash
+python tests/test_audio_mux.py
+```
+
 - Test with multiple models when possible
 - Verify both compressed and uncompressed responses
 - Check edge cases (wrong dimensions, invalid models, etc.)
+- Keep live-server integration tests separate from the offline suites above
 
 ## Documentation
 
