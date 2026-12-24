@@ -7,7 +7,7 @@ Based on: https://github.com/kcjerrell/dt-grpc-ts
 import struct
 import numpy as np
 from PIL import Image
-from typing import Tuple
+from typing import Optional, Tuple
 
 # Try to import fpzip for compressed responses
 try:
@@ -105,16 +105,22 @@ def tensor_to_pil(data: bytes) -> Image.Image:
     else:
         raise ValueError(f"Unsupported channel count: {channels}")
 
-def save_tensor_image(data: bytes, filename: str):
+def save_tensor_image(data: bytes, filename: str, metadata: Optional[dict] = None):
     """
     Decode and save tensor data as PNG.
     
     Args:
         data: Raw tensor data from ImageGenerationResponse.generatedImages
         filename: Output filename (e.g., 'output.png')
+        metadata: Optional metadata dict (see ``image_metadata.build_metadata``)
     """
     img = tensor_to_pil(data)
-    img.save(filename)
+    if metadata is not None:
+        from image_metadata import pnginfo_from_metadata
+
+        img.save(filename, "PNG", pnginfo=pnginfo_from_metadata(metadata))
+    else:
+        img.save(filename)
     print(f"✅ Saved to {filename}")
     return img
 

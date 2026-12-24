@@ -1253,6 +1253,45 @@ with DrawThingsClient("server.example.com:7859", insecure=False, verify_ssl=Fals
 
 ---
 
+## Image Metadata
+
+`save_images()` and `save_tensor_image()` accept an optional `metadata=` dict. Build it from the config and prompt with `build_metadata()`:
+
+```python
+from drawthings_client import DrawThingsClient, ImageGenerationConfig
+from image_metadata import build_metadata
+
+config = ImageGenerationConfig(
+    model="novamatuream_v2029b_i8x.ckpt",
+    steps=30,
+    width=1024,
+    height=1024,
+    cfg_scale=4.0,
+    scheduler="DDIM Trailing",
+    shift=3.1581929,
+)
+
+prompt = "a mature anime-style portrait"
+with DrawThingsClient("server.example.com:7859", insecure=False, verify_ssl=False) as client:
+    images = client.generate_image(prompt=prompt, config=config)
+    client.save_images(
+        images,
+        output_dir="output",
+        metadata=build_metadata(config, prompt, negative_prompt="- blurry"),
+    )
+```
+
+The PNG then carries:
+
+| Chunk | Read by | Contents |
+|---|---|---|
+| `parameters` | A1111 / Forge | prompt + `<lora:name:weight>` tokens, negative prompt, settings line |
+| `Description` | Draw Things | human-readable summary |
+| `Comment` | Draw Things | sorted-key JSON (`c`, `uc`, `steps`, `sampler`, `scale`, `seed`, `size`, `model`, `strength`, `seed_mode`, `lora`, …) |
+| `Software` | — | `DTgRPCconnector` (override via `pnginfo_from_metadata(..., software=...)`) |
+
+LoRAs are recorded the way Draw Things itself reads them back: `"lora": [{"model": "<file>", "weight": 1.0}]` — singular key, `model` field. `normalize_metadata()` also accepts legacy dtline-style dicts (`prompt`/`negative_prompt`/`loras` with `file`). Metadata is opt-in; saves without it are unchanged.
+
 ## Performance Tips
 
 1. **Use distilled/turbo models for drafts:**

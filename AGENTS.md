@@ -49,9 +49,12 @@ dtline = "dtline.cli:main"
 - `DTgRPCconnector/` is imported directly (path inserted at runtime in `client.py`)
 - No pytest, no linting, no typecheck config — just manual testing
 - Outputs go to `outputs/` (gitignored)
-- Output PNGs embed metadata: A1111-style `parameters` + a `dtline` JSON chunk
-  (model, preset, seed, loras, dtline_version). Read the JSON chunk from any
-  output image to recover exact generation parameters for reruns/edits.
+- Output PNGs embed metadata via DTgRPCconnector's `image_metadata` module:
+  A1111 `parameters` (with `<lora:stem:weight>` tokens), Draw Things
+  `Description`/`Comment`/`Software` chunks, plus a `dtline` JSON chunk
+  (display model, model_file, preset, seed, loras, dtline_version). Do not
+  write PNG chunks ad hoc — extend `image_metadata` upstream instead. Read the
+  `dtline` chunk to recover exact parameters for reruns/edits.
 - `--json` keeps stdout pure: status lines go nowhere when `--json` is set,
   and library debug prints are banned from stdout. Don't add prints without
   routing them to stderr.

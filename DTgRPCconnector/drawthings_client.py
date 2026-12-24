@@ -677,6 +677,7 @@ class DrawThingsClient:
         keepalive_time_ms: int = 60000,
         keepalive_timeout_ms: int = 20000,
         max_send_message_length: int = 256 * 1024 * 1024,
+        max_receive_message_length: int = 256 * 1024 * 1024,
     ):
         """Initialize Draw Things client.
 
@@ -690,6 +691,8 @@ class DrawThingsClient:
             keepalive_timeout_ms: Time to wait for a ping acknowledgement.
             max_send_message_length: Maximum request size; defaults to 256 MB so
                 multi-image moodboards can be sent in one request.
+            max_receive_message_length: Maximum response size. 16 MP image
+                models return ~45 MB fpzip tensors.
         """
         self.server_address = server_address
 
@@ -699,7 +702,7 @@ class DrawThingsClient:
         # "Stream removed (Socket closed)" in the middle of a long generation.
         options = [
             ("grpc.max_send_message_length", max_send_message_length),
-            ("grpc.max_receive_message_length", 32 * 1024 * 1024),
+            ("grpc.max_receive_message_length", max_receive_message_length),
             ("grpc.keepalive_time_ms", keepalive_time_ms),
             ("grpc.keepalive_timeout_ms", keepalive_timeout_ms),
             ("grpc.keepalive_permit_without_calls", 0),
@@ -1154,7 +1157,11 @@ class DrawThingsClient:
         return result
 
     def save_images(
-        self, images: List[bytes], output_dir: str = ".", prefix: str = "generated"
+        self,
+        images: List[bytes],
+        output_dir: str = ".",
+        prefix: str = "generated",
+        metadata: Optional[dict] = None,
     ) -> List[str]:
         """Save generated images to disk.
 
@@ -1166,12 +1173,22 @@ class DrawThingsClient:
             images: List of image data as bytes (CCV tensor or encoded image)
             output_dir: Directory to save images
             prefix: Filename prefix
+            metadata: Optional metadata dict (see
+                ``image_metadata.build_metadata``). Embedded as an A1111
+                ``parameters`` chunk plus Draw Things
+                ``Description``/``Comment``/``Software`` chunks.
 
         Returns:
             List of saved file paths
         """
         output_path = Path(output_dir)
         output_path.mkdir(parents=True, exist_ok=True)
+
+        pnginfo = None
+        if metadata is not None:
+            from image_metadata import pnginfo_from_metadata
+
+            pnginfo = pnginfo_from_metadata(metadata)
 
         saved_files = []
         for i, image_data in enumerate(images):
@@ -1181,7 +1198,11 @@ class DrawThingsClient:
             if _is_tensor_blob(image_data):
                 from tensor_decoder import tensor_to_pil
 
-                tensor_to_pil(image_data).save(filepath)
+                tensor_to_pil(image_data).save(filepath, pnginfo=pnginfo)
+            elif pnginfo is not None:
+                from io import BytesIO
+
+                Image.open(BytesIO(image_data)).save(filepath, "PNG", pnginfo=pnginfo)
             else:
                 with open(filepath, "wb") as f:
                     f.write(image_data)

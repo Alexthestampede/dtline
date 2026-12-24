@@ -133,6 +133,13 @@ References are encoded at native size by default, independently of the output ca
 
 `presets.py` loads the bundled catalog from `preset_data/` (the DTLine snapshot plus the normalized Ideogram 4.6 export). Use `ImageGenerationConfig.from_preset("krea2_turbo", model="...", **overrides)` or `get_preset(...).to_config(...)`. The converter accepts filename stems/display names, numeric or named samplers, DTLine snake_case keys, and Draw Things camelCase exports. DTLine simplified hires/tile dimensions are pixels and are converted to 64-pixel scale units; native camelCase Draw Things hires values are already scale units. `prompt_expander_system` is metadata only. Update the catalog count test in `tests/test_presets.py` when syncing presets.
 
+## Image Metadata (PNG)
+
+- Use `image_metadata.build_metadata(config, prompt, negative_prompt)` and pass the result to `save_images(..., metadata=...)` / `save_tensor_image(..., metadata=...)`; do not write PNG chunks ad hoc in downstream projects.
+- Draw Things reads `lora` (singular) with `{"model": "<file>", "weight": <float>}` entries; the A1111 `parameters` chunk carries `<lora:stem:weight>` tokens (filename stem, no `.ckpt`).
+- `normalize_metadata()` accepts legacy `prompt`/`negative_prompt`/`loras` (with `file`) dictionaries, so dtline-style metadata keeps working.
+- Metadata is opt-in: saves without `metadata=` remain bare PNGs.
+
 ## Video Generation Notes
 
 - Use `generate_media()` to capture frames **and** audio (`GenerationResult.images` / `.audio`); `generate_image()` still returns just `List[bytes]` and discards audio (kept for backward compatibility).

@@ -101,15 +101,18 @@ dtline uses settings from `settings/config.json` and environment variables:
 
 ## Image Metadata
 
-Generated PNGs embed two metadata chunks automatically:
+Generated PNGs embed two metadata families automatically:
 
-- **`parameters`** (A1111-style): prompt, negative prompt, model, size, steps,
-  sampler, CFG, seed, strength (edits), LoRAs — readable by the broader SD
-  ecosystem (ComfyUI, A1111 PNG-info tools)
-- **`dtline`** (JSON): full structured record — model + resolved filename,
-  preset, scheduler, shift, clip skip, LoRAs (file + weight), dtline version,
-  timestamp. Agents can recover exact generation parameters from any output
-  PNG for reruns or follow-up edits:
+- **A1111/Forge**: `parameters` (prompt, negative prompt, settings, and
+  `<lora:stem:weight>` tokens) — readable by the broader SD ecosystem
+  (ComfyUI, A1111 PNG-info tools)
+- **Draw Things**: `Description`, `Comment` (sorted-key JSON using DT keys:
+  `c`/`uc` prompt pair, `model` as the checkpoint filename, `lora` entries)
+  and `Software` — so the app and DT tooling can read the file
+- **`dtline`** (JSON, extra chunk): full structured record — display model +
+  resolved filename, preset, scheduler, shift, clip skip, LoRAs (file +
+  weight), dtline version, timestamp. Agents can recover exact generation
+  parameters from any output PNG for reruns or follow-up edits:
 
 ```bash
 python3 -c "from PIL import Image; import json; \

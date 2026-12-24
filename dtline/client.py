@@ -255,41 +255,23 @@ class DtlineClient:
         """
         import json as _json
 
-        from PIL import PngImagePlugin
+        from image_metadata import pnginfo_from_metadata
 
-        # A1111-style 'parameters' text chunk
-        params_lines = [metadata.get("prompt", metadata.get("instruction", ""))]
-        if metadata.get("negative_prompt"):
-            params_lines.append(f"Negative prompt: {metadata['negative_prompt']}")
-        settings_bits = []
-        if metadata.get("model"):
-            settings_bits.append(metadata["model"])
-        if metadata.get("size_label"):
-            settings_bits.append(metadata["size_label"])
-        if metadata.get("steps") is not None:
-            settings_bits.append(f"Steps: {metadata['steps']}")
-        if metadata.get("scheduler"):
-            settings_bits.append(f"Sampler: {metadata['scheduler']}")
-        if metadata.get("cfg") is not None:
-            settings_bits.append(f"CFG scale: {metadata['cfg']}")
-        if metadata.get("seed") is not None:
-            settings_bits.append(f"Seed: {metadata['seed']}")
-        if metadata.get("strength") is not None:
-            settings_bits.append(f"Strength: {metadata['strength']}")
-        if metadata.get("loras"):
-            lora_list = metadata["loras"]
-            settings_bits.append(
-                "LoRA: " + ", ".join(
-                    f"{n}:{w}" if isinstance(w, (int, float)) else str(n)
-                    for n, w in lora_list
-                )
-            )
-        params_lines.append(", ".join(settings_bits))
-
-        png_info = PngImagePlugin.PngInfo()
-        png_info.add_text("parameters", "\n".join(params_lines))
-        png_info.add_text("dtline", _json.dumps(metadata, indent=2, default=str))
-
+        # Shared implementation (DTgRPCconnector/image_metadata.py) keeps the
+        # A1111 'parameters' text and Draw Things chunks consistent, including
+        # '<lora:name:weight>' tokens for LoRAs.
+        # Draw Things expects the model *filename* in its metadata; keep the
+        # display name alongside it, and in the dtline chunk.
+        png_metadata = dict(metadata)
+        model_file = png_metadata.get("model_file")
+        if model_file:
+            png_metadata["model_name"] = png_metadata.get("model")
+            png_metadata["model"] = model_file
+        png_info = pnginfo_from_metadata(
+            png_metadata,
+            software="dtline",
+            extra_chunks={"dtline": _json.dumps(metadata, indent=2, default=str)},
+        )
         pil_img.save(filepath, "PNG", pnginfo=png_info)
 
     def __enter__(self):

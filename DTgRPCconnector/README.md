@@ -15,6 +15,7 @@ A comprehensive Python client library for the [Draw Things](https://drawthings.a
 - **Wide Model Support**: SD 1.5, SD 2.x, SDXL, FLUX (incl. FLUX.2/FLUX.3 Klein), Z-Image, Qwen, MOSS Image, Cosmos 2.5, MiniMax H3 Image, Stable Video Diffusion, LTX 2.3, and more
 - **Tensor Encoding/Decoding**: Proper handling of both fpzip-compressed and uncompressed float16 tensors
 - **Model Discovery**: List and browse available models and LoRAs
+- **Image Metadata**: optional A1111 (`parameters`) and Draw Things (`Description`/`Comment`) PNG chunks via `build_metadata()`, with correct `<lora:name:weight>` tokens
 - **Streaming Progress**: Real-time progress updates during generation
 - **Advanced Config**: FLUX guidance embed, separate text encoders, TeaCache, tiled diffusion/decoding, video generation, stage 2, causal inference, compression artifacts, and more
 - **Bundled Generation Presets**: 36 recipes, including the 34-file DTLine snapshot plus official Ideogram 4.6 and Anima 2.9 exports, covering SD 1.5/SDXL, FLUX, Qwen, Pony, Krea 2, MiniMax H3, MOSS, and LTX video
@@ -295,6 +296,29 @@ The returned list contains CCV tensor bytes; `save_images()` decodes them to PNG
 ```python
 client.save_images(images, output_dir="output", prefix="generated")
 ```
+
+### Image Metadata
+
+Pass `metadata=` to `save_images()`/`save_tensor_image()` to embed generation
+parameters. `build_metadata()` produces the canonical dictionary from a config:
+
+```python
+from image_metadata import build_metadata
+
+metadata = build_metadata(config, prompt, negative_prompt="- blurry")
+client.save_images(images, output_dir="output", metadata=metadata)
+```
+
+Two representations are written so different tools can read the file:
+
+- **A1111 / Forge**: a `parameters` text chunk with prompt, negative prompt and
+  settings; LoRAs become `<lora:name:weight>` tokens.
+- **Draw Things**: `Description`, `Comment` (sorted-key JSON) and `Software`
+  chunks. The JSON follows Draw Things' keys — `c`/`uc` for the prompts and
+  `lora` with `model`/`weight` entries.
+
+`normalize_metadata()` also accepts older dtline-style dicts
+(`prompt`/`negative_prompt`/`loras` with `file`) and converts them.
 
 > **Note:** `generate_image()` discards any generated audio. For video models like LTX 2.3, use `generate_media()` instead.
 
@@ -772,11 +796,12 @@ gRPC/
 ├── drawthings_client.py         # Main client: DrawThingsClient, ImageGenerationConfig,
 │                                #   LoRAConfig, ControlNetConfig, ReferenceImage, GenerationResult
 ├── presets.py                   # Preset lookup and ImageGenerationConfig conversion
-├── preset_data/                 # 35 bundled generation presets + source records
+├── preset_data/                 # 36 bundled generation presets + source records
+├── image_metadata.py            # PNG metadata: A1111 parameters + Draw Things chunks
 ├── model_metadata.py            # Model discovery / latent size detection
 ├── tensor_decoder.py            # Decode CCV tensors to PNG (auto-detects fpzip) + audio tensors
 ├── tensor_encoder.py            # Encode images to CCV tensor format
-├── GenerationConfiguration.py   # FlatBuffer schema (86 fields)
+├── GenerationConfiguration.py   # FlatBuffer schema (97 fields)
 ├── LoRA.py                      # FlatBuffer LoRA table
 ├── Control.py                   # FlatBuffer Control table + enums
 ├── SamplerType.py               # Sampler enum (incl. TCDTrailing)

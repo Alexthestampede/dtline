@@ -36,6 +36,11 @@ from presets import (
     list_presets,
     load_preset,
 )
+from image_metadata import (
+    build_metadata,
+    normalize_metadata,
+    pnginfo_from_metadata,
+)
 
 __version__ = "1.0.0"
 __author__ = "Draw Things Community"
@@ -52,4 +57,7 @@ __all__ = [
     "get_preset",
     "list_presets",
     "load_preset",
+    "build_metadata",
+    "normalize_metadata",
+    "pnginfo_from_metadata",
 ]
