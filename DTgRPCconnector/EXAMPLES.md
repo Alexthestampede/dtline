@@ -1292,6 +1292,28 @@ The PNG then carries:
 
 LoRAs are recorded the way Draw Things itself reads them back: `"lora": [{"model": "<file>", "weight": 1.0}]` — singular key, `model` field. `normalize_metadata()` also accepts legacy dtline-style dicts (`prompt`/`negative_prompt`/`loras` with `file`). Metadata is opt-in; saves without it are unchanged.
 
+### LLM / Prompt-Expander Settings
+
+If the prompt was expanded by an LLM, record its sampling settings with `llm=`. They land in the `Comment` JSON as a nested `llm` block; keys are normalized (camelCase or snake_case) and unknown options are dropped:
+
+```python
+metadata = build_metadata(
+    config,
+    prompt,
+    llm={
+        "model": "qwen3:8b",
+        "numCtx": 8192,        # -> num_ctx
+        "topP": 0.9,           # -> top_p
+        "top_k": 40,
+        "repeatLastN": 512,    # -> repeat_last_n
+        "temperature": 0.85,
+    },
+)
+client.save_images(images, output_dir="output", metadata=metadata)
+```
+
+Presets that need an external expander can declare the same block as recommended settings; read it via `preset.llm`. The client never calls an LLM itself.
+
 ## Performance Tips
 
 1. **Use distilled/turbo models for drafts:**

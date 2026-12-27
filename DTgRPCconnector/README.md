@@ -320,6 +320,28 @@ Two representations are written so different tools can read the file:
 `normalize_metadata()` also accepts older dtline-style dicts
 (`prompt`/`negative_prompt`/`loras` with `file`) and converts them.
 
+If the prompt was expanded by an LLM, record its sampling settings with
+`llm=` — they land in the `Comment` JSON as a nested `llm` block:
+
+```python
+metadata = build_metadata(
+    config,
+    prompt,
+    llm={
+        "model": "qwen3:8b",
+        "num_ctx": 8192,
+        "top_p": 0.9,
+        "top_k": 40,
+        "repeat_last_n": 512,
+        "temperature": 0.85,
+    },
+)
+```
+
+`normalize_llm()` accepts camelCase (`numCtx`, `topP`) or snake_case keys and
+keeps known options only. These settings are metadata only — the client never
+calls an LLM itself.
+
 > **Note:** `generate_image()` discards any generated audio. For video models like LTX 2.3, use `generate_media()` instead.
 
 #### generate_media()
@@ -521,7 +543,17 @@ Presets without explicit `width`/`height` use a square `base_resolution`.
 Overrides replace preset values, including bundled `loras` and `controls`.
 `prompt_expander_system` is available as metadata on presets that need prompt
 expansion; calling an LLM to perform that expansion remains the application's
-responsibility.
+responsibility. A preset may also declare recommended sampling settings for
+that expander, exposed as `preset.llm`:
+
+```json
+"llm": {"num_ctx": 8192, "top_p": 0.9, "top_k": 40,
+        "repeat_last_n": 512, "temperature": 0.85}
+```
+
+`preset.llm` is normalized (camelCase accepted) and is metadata only — the
+client never calls an LLM. Pass the same dict to `build_metadata(..., llm=...)`
+to record what was actually used.
 
 The catalog source and snapshot commit are recorded in `preset_data/SOURCE.md`.
 

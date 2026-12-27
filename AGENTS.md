@@ -172,6 +172,12 @@ prompt lives in the preset under `prompt_expander_system`:
 - **Ernie**: long-form detailed image description (~1000 tokens)
 - **Ideogram 4 Instant**: strict minified JSON `{"aspect_ratio":"W:H","high_level_description":"...",...}`
 
+Presets may also declare recommended expander sampling settings under
+`llm` (num_ctx/top_p/top_k/repeat_last_n/temperature, camelCase accepted);
+`dtline preset-info --json` exposes them as `llm` via `Preset.llm`. These are
+metadata only — dtline never calls an LLM. The connector's
+`image_metadata.normalize_llm()` normalizes the block.
+
 AI agents MUST run `dtline preset-info <name> --json` and apply the expander
 to the user's prompt BEFORE passing it to `dtline generate`.
 

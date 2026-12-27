@@ -234,5 +234,42 @@ class TestSnapbackSchema(unittest.TestCase):
         self.assertTrue(tab.SnapbackShadeMatch())
 
 
+class PresetLLMMetadataTests(unittest.TestCase):
+    def test_preset_llm_block_is_exposed_and_normalized(self):
+        preset = {
+            "name": "LLM Preset",
+            "base_resolution": 1024,
+            "recommended_steps": 8,
+            "recommended_cfg": 1.0,
+            "sampler": "DDIM Trailing",
+            "llm": {
+                "numCtx": 8192,
+                "topP": 0.9,
+                "top_k": 40,
+                "repeatLastN": 512,
+                "temperature": 0.85,
+                "junk": 1,
+            },
+        }
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "llm_preset.json"
+            path.write_text(json.dumps(preset))
+            loaded = load_preset(path)
+
+        self.assertEqual(
+            loaded.llm,
+            {
+                "num_ctx": 8192,
+                "top_p": 0.9,
+                "top_k": 40,
+                "repeat_last_n": 512,
+                "temperature": 0.85,
+            },
+        )
+        config = loaded.to_config(model="x.ckpt")
+        self.assertEqual(config.steps, 8)
+        self.assertEqual(config.scheduler, "DDIM Trailing")
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)

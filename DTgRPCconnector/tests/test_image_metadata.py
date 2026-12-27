@@ -157,6 +157,47 @@ class ImageMetadataTests(unittest.TestCase):
             with Image.open(saved[0]) as img:
                 self.assertNotIn("parameters", img.info)
 
+    def test_llm_settings_are_normalized(self):
+        meta = build_metadata(
+            _config(),
+            "a portrait",
+            llm={
+                "model": "qwen3:8b",
+                "numCtx": 8192,
+                "topP": 0.9,
+                "top_k": 40,
+                "repeatLastN": 512,
+                "temperature": 0.85,
+                "junk": 1,
+                "stop": ["\n", "###"],
+            },
+        )
+        self.assertEqual(
+            meta["llm"],
+            {
+                "model": "qwen3:8b",
+                "num_ctx": 8192,
+                "top_p": 0.9,
+                "top_k": 40,
+                "repeat_last_n": 512,
+                "temperature": 0.85,
+                "stop": ["\n", "###"],
+            },
+        )
+
+    def test_png_comment_includes_llm_block(self):
+        meta = build_metadata(_config(), "p", llm={"num_ctx": 4096, "top_p": 0.9})
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "llm.png"
+            Image.new("RGB", (2, 2)).save(
+                path, "PNG", pnginfo=pnginfo_from_metadata(meta)
+            )
+            with Image.open(path) as img:
+                self.assertEqual(
+                    json.loads(img.info["Comment"])["llm"],
+                    {"num_ctx": 4096, "top_p": 0.9},
+                )
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

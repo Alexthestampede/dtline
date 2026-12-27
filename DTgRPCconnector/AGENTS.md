@@ -138,6 +138,7 @@ References are encoded at native size by default, independently of the output ca
 - Use `image_metadata.build_metadata(config, prompt, negative_prompt)` and pass the result to `save_images(..., metadata=...)` / `save_tensor_image(..., metadata=...)`; do not write PNG chunks ad hoc in downstream projects.
 - Draw Things reads `lora` (singular) with `{"model": "<file>", "weight": <float>}` entries; the A1111 `parameters` chunk carries `<lora:stem:weight>` tokens (filename stem, no `.ckpt`).
 - `normalize_metadata()` accepts legacy `prompt`/`negative_prompt`/`loras` (with `file`) dictionaries, so dtline-style metadata keeps working.
+- Prompt-expander/LLM settings are metadata only: pass `llm={...}` to `build_metadata()` and read `preset.llm`; `normalize_llm()` accepts `num_ctx`/`numCtx`, `top_p`/`topP`, `top_k`, `repeat_last_n`, `temperature`, etc. The client never calls an LLM.
 - Metadata is opt-in: saves without `metadata=` remain bare PNGs.
 
 ## Video Generation Notes

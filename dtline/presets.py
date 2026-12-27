@@ -233,6 +233,29 @@ class Preset:
     def prompt_expander(self) -> str:
         return self.data.get("prompt_expander_system", "")
 
+    @property
+    def llm(self) -> dict:
+        """Recommended prompt-expander sampling settings (metadata only).
+
+        Accepts camelCase or snake_case keys; normalized via the connector's
+        image_metadata.normalize_llm so the block matches what build_metadata()
+        records. dtline never calls an LLM itself.
+        """
+        raw = self.data.get("llm")
+        if not raw:
+            return {}
+        try:
+            import sys
+
+            connector_dir = Path(__file__).parent.parent / "DTgRPCconnector"
+            if str(connector_dir) not in sys.path:
+                sys.path.insert(0, str(connector_dir))
+            from image_metadata import normalize_llm
+
+            return normalize_llm(raw)
+        except Exception:
+            return dict(raw) if isinstance(raw, dict) else {}
+
     def to_dict(self) -> dict:
         return {
             "name": self.name,
@@ -249,6 +272,7 @@ class Preset:
             "loras": self.loras,
             "controls": self.controls,
             "prompt_expander": self.prompt_expander,
+            "llm": self.llm,
             "num_frames": self.num_frames,
             "hires_fix": self.hires_fix,
             "hires_fix_start_width": self.hires_fix_start_width,

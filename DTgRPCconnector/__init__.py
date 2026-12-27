@@ -38,6 +38,7 @@ from presets import (
 )
 from image_metadata import (
     build_metadata,
+    normalize_llm,
     normalize_metadata,
     pnginfo_from_metadata,
 )
@@ -58,6 +59,7 @@ __all__ = [
     "list_presets",
     "load_preset",
     "build_metadata",
+    "normalize_llm",
     "normalize_metadata",
     "pnginfo_from_metadata",
 ]

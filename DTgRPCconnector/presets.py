@@ -127,6 +127,23 @@ class GenerationPreset:
         """Optional system prompt for an external prompt-expander model."""
         return self.data.get("prompt_expander_system", "")
 
+    @property
+    def llm(self) -> Dict[str, Any]:
+        """Optional LLM sampling settings for prompt expansion (metadata only).
+
+        Accepts the flat block used by carderp/dtline, e.g.::
+
+            "llm": {"num_ctx": 8192, "top_p": 0.9, "top_k": 40,
+                    "repeat_last_n": 512, "temperature": 0.85}
+
+        CamelCase keys (``numCtx``, ``topP``) are normalized. The gRPC client
+        never calls an LLM; downstream tools read and apply these settings.
+        """
+        from image_metadata import normalize_llm
+
+        value = self.data.get("llm", self.data.get("llm_settings", {}))
+        return normalize_llm(value)
+
     def to_dict(self) -> Dict[str, Any]:
         """Return a copy of the source preset, including its lookup key."""
         return {"key": self.key, **deepcopy(self.data)}

@@ -24,6 +24,7 @@ from __future__ import annotations
 
 import json
 import math
+import re
 from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional, Sequence
 
@@ -34,6 +35,7 @@ DEFAULT_SOFTWARE = "DTgRPCconnector"
 # Aliases used by older tooling (dtline) -> canonical Draw Things keys.
 _KEY_ALIASES = {
     "prompt": "c",
+    "instruction": "c",
     "negative_prompt": "uc",
     "cfg": "scale",
     "guidance_scale": "scale",
@@ -76,11 +78,59 @@ def _normalize_lora(entry: Any) -> Optional[Dict[str, Any]]:
     return {"model": str(model), "weight": float(weight)}
 
 
+def _snake(name: str) -> str:
+    return re.sub(r"(?<!^)(?=[A-Z])", "_", name).lower()
+
+
+# Ollama / OpenAI-compatible sampling options that are worth recording.
+_LLM_KEYS = {
+    "provider",
+    "model",
+    "base_url",
+    "temperature",
+    "top_p",
+    "top_k",
+    "num_ctx",
+    "num_predict",
+    "max_output",
+    "repeat_penalty",
+    "repeat_last_n",
+    "keep_alive",
+    "think",
+    "seed",
+    "stop",
+}
+
+
+def normalize_llm(settings: Any) -> Dict[str, Any]:
+    """Normalize prompt-expander/LLM settings to a flat JSON-friendly dict.
+
+    Accepts camelCase or snake_case keys (``numCtx`` / ``num_ctx``) and keeps
+    only known sampling options. These are metadata only; the client never
+    calls an LLM itself.
+    """
+    if not isinstance(settings, Mapping):
+        return {}
+    normalized: Dict[str, Any] = {}
+    for raw_key, value in settings.items():
+        key = _snake(str(raw_key))
+        if key not in _LLM_KEYS or value is None or value == "":
+            continue
+        if isinstance(value, (str, int, float, bool)):
+            normalized[key] = value
+        elif key == "stop" and isinstance(value, Sequence) and not isinstance(
+            value, (str, bytes)
+        ):
+            normalized[key] = [str(item) for item in value]
+    return normalized
+
+
 def normalize_metadata(metadata: Mapping[str, Any]) -> Dict[str, Any]:
     """Return a canonical, JSON-serializable metadata dictionary.
 
-    Accepts prompt/negative_prompt/loras aliases and LoRA entries as dicts,
-    ``(name, weight)`` pairs, strings or ``LoRAConfig`` objects.
+    Accepts prompt/negative_prompt/loras aliases, LoRA entries as dicts,
+    ``(name, weight)`` pairs, strings or ``LoRAConfig`` objects, and an
+    optional ``llm`` block (see :func:`normalize_llm`).
     """
     normalized: Dict[str, Any] = {}
     for key, value in metadata.items():
@@ -93,6 +143,11 @@ def normalize_metadata(metadata: Mapping[str, Any]) -> Dict[str, Any]:
             entries = [entry for entry in (_normalize_lora(v) for v in value) if entry]
             if entries:
                 normalized["lora"] = entries
+            continue
+        if key == "llm":
+            block = normalize_llm(value)
+            if block:
+                normalized["llm"] = block
             continue
         if key == "control" and isinstance(value, Sequence) and not isinstance(
             value, (str, bytes)
@@ -111,6 +166,7 @@ def build_metadata(
     prompt: str = "",
     negative_prompt: str = "",
     model: Optional[str] = None,
+    llm: Optional[Mapping[str, Any]] = None,
     **extra: Any,
 ) -> Dict[str, Any]:
     """Build canonical metadata from an ``ImageGenerationConfig``.
@@ -120,6 +176,9 @@ def build_metadata(
         prompt: Positive prompt used for the generation.
         negative_prompt: Negative prompt, if any.
         model: Model filename; defaults to ``config.model``.
+        llm: Optional prompt-expander/LLM settings to record (``num_ctx``,
+            ``top_p``, ``top_k``, ``repeat_last_n``, ``temperature``, …).
+            Metadata only — no LLM is called.
         **extra: Additional metadata keys (for example ``preset``).
     """
     metadata: Dict[str, Any] = {
@@ -151,6 +210,8 @@ def build_metadata(
             }
             for control in config.controls
         ]
+    if llm:
+        metadata["llm"] = llm
     metadata.update(extra)
     return normalize_metadata(metadata)
 
@@ -269,6 +330,7 @@ __all__ = [
     "build_metadata",
     "description_text",
     "lora_tokens",
+    "normalize_llm",
     "normalize_metadata",
     "parameters_text",
     "pnginfo_from_metadata",
