@@ -119,6 +119,8 @@ def cmd_generate(args: argparse.Namespace, config_loader: ConfigLoader) -> int:
         hires_fix_start_width = preset.hires_fix_start_width
         hires_fix_start_height = preset.hires_fix_start_height
         hires_fix_strength = preset.hires_fix_strength
+        refiner_model = preset.refiner_model
+        refiner_start = preset.refiner_start
         num_frames = args.num_frames if args.num_frames else preset.num_frames
         stochastic_gamma = preset.stochastic_sampling_gamma
         compression_artifacts = _compression_to_int(preset.compression_artifacts)
@@ -162,6 +164,8 @@ def cmd_generate(args: argparse.Namespace, config_loader: ConfigLoader) -> int:
         hires_fix_start_width = 0
         hires_fix_start_height = 0
         hires_fix_strength = 0.7
+        refiner_model = ""
+        refiner_start = 0.85
         num_frames = args.num_frames if args.num_frames else 1
         stochastic_gamma = 0.3
         compression_artifacts = 0
@@ -187,6 +191,11 @@ def cmd_generate(args: argparse.Namespace, config_loader: ConfigLoader) -> int:
         image_prior_steps = 5
         causal_pad = 0
         preset_dims = None
+
+    if args.refiner_model:
+        refiner_model = args.refiner_model
+    if args.refiner_start is not None:
+        refiner_start = args.refiner_start
 
     width, height = _resolve_aspect_ratio(args, config_loader, preset_dims)
 
@@ -263,6 +272,8 @@ def cmd_generate(args: argparse.Namespace, config_loader: ConfigLoader) -> int:
             hires_fix_start_width=hires_fix_start_width,
             hires_fix_start_height=hires_fix_start_height,
             hires_fix_strength=hires_fix_strength,
+            refiner_model=refiner_model,
+            refiner_start=refiner_start,
             num_frames=num_frames,
             stochastic_sampling_gamma=stochastic_gamma,
             compression_artifacts=compression_artifacts,
@@ -858,6 +869,15 @@ def main(argv: list[str] | None = None) -> int:
     gen_parser.add_argument("--negative-preset", help="Negative prompt preset name")
     gen_parser.add_argument("--input-image", help="Input image for img2img")
     gen_parser.add_argument("--mask-image", help="Mask image for inpainting")
+    gen_parser.add_argument(
+        "--refiner-model",
+        help="Switch to this model mid-run (must share the base model's latent family; e.g. style change)",
+    )
+    gen_parser.add_argument(
+        "--refiner-start",
+        type=float,
+        help="Fraction of steps the base model runs before switching to the refiner (0.0-1.0, default 0.85)",
+    )
     gen_parser.add_argument(
         "--lora", action="append", help="LoRA in file:weight format"
     )

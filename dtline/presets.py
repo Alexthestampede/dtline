@@ -96,6 +96,14 @@ class Preset:
         return bool(self.data.get("teaCache", False))
 
     @property
+    def refiner_model(self) -> str:
+        return str(self.data.get("refinerModel", self.data.get("refiner_model", "")) or "")
+
+    @property
+    def refiner_start(self) -> float:
+        return float(self.data.get("refinerStart", self.data.get("refiner_start", 0.85)))
+
+    @property
     def loras(self) -> list:
         return self.data.get("loras", [])
 

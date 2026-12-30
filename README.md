@@ -158,6 +158,29 @@ dtline generate "1girl" \
   --negative-preset "Straysignal's Chroma negative"
 ```
 
+### Refiner (Mid-Run Model Switch)
+
+Switch models mid-generation: the base model runs the first `--refiner-start`
+fraction of the steps, then the refiner checkpoint finishes the same trajectory.
+Both models must share a latent family — compare `version` from
+`dtline info` on each (e.g. `cosmos2.5_2b` ↔ `cosmos2.5_2b`,
+`sdxl_base_v0.9` ↔ `sdxl_base_v0.9`). Beyond the classic refiner use, any
+same-family checkpoint works as a style change (photoreal base, retro-anime
+refiner):
+
+```bash
+dtline generate "1girl, portrait" \
+  --model "pornmasterPro_realismILV4 (8-bit)" \
+  --refiner-model "WendigoRetro (8-bit)" \
+  --refiner-start 0.4 \
+  --preset ponysdxl_official --clip-skip 2
+```
+
+`--refiner-start` is the fraction of steps the BASE runs (default 0.85 ≈
+classic last-15% polish; 0.3–0.5 gives a visible style shift). Presets accept
+`refinerModel` / `refinerStart` keys (Draw Things preset exports already carry
+`refinerModel`). The refiner model is recorded in the PNG metadata for reruns.
+
 ### Edit an Image
 
 Edit an existing image using AI instructions (img2img with edit models):

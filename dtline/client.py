@@ -391,6 +391,8 @@ class DtlineClient:
         hires_fix_start_width: int = 0,
         hires_fix_start_height: int = 0,
         hires_fix_strength: float = 0.7,
+        refiner_model: str = "",
+        refiner_start: float = 0.85,
         num_frames: int = 1,
         stochastic_sampling_gamma: float = 0.3,
         compression_artifacts: int = 0,
@@ -431,6 +433,7 @@ class DtlineClient:
             )
 
         model_filename = self._resolve_model_name(model)
+        refiner_filename = self._resolve_model_name(refiner_model) if refiner_model else ""
 
         if loras:
             lora_configs = [
@@ -455,6 +458,8 @@ class DtlineClient:
             hires_fix_start_width=hires_fix_start_width // 64,
             hires_fix_start_height=hires_fix_start_height // 64,
             hires_fix_strength=hires_fix_strength,
+            refiner_model=refiner_filename,
+            refiner_start=refiner_start,
             loras=lora_configs,
             batch_count=1,
             batch_size=1,
@@ -596,6 +601,9 @@ class DtlineClient:
                 ]
             if hires_fix:
                 metadata["hires_fix"] = True
+            if refiner_filename:
+                metadata["refiner_model"] = refiner_filename
+                metadata["refiner_start"] = refiner_start
 
             image_metadata = {
                 **metadata,
