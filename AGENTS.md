@@ -12,6 +12,9 @@ AI Agent Image Generation CLI for Draw Things gRPC Server.
 Same for LoRAs — wrong names fail **silently** server-side; check `list-models`
 output for exact filenames.
 
+Docs and examples use generic placeholders (`<model-a>`, `<model-b>`) — never
+hardcode specific checkpoint names; they differ per server.
+
 ## Architecture
 
 ```
@@ -155,6 +158,18 @@ style change, but base and refiner must share a latent family (compare the
 `version` field from `dtline info`, same rule as LoRAs). Preset keys
 `refinerModel`/`refinerStart` flow through `Preset.refiner_model` /
 `Preset.refiner_start`; runs record both in the `dtline` PNG metadata chunk.
+
+### Chained Models (`dtline chain`)
+
+`--stage MODEL[:STEPS[:PRESET[:STRENGTH]]]` (repeat): stage 1 is text-to-image
+via `generate()`; later stages are img2img via `edit()` with the previous
+stage's output as `input_image`, same prompt and seed. `--strength` (default
+0.75) applies to img2img stages, with a per-stage override in the fourth
+field. Intermediate files are kept; the final PNG records a `chain` list
+(stage, model_file, steps, strength, path) in both the `dtline` chunk and the
+Draw Things `Comment` chunk (upstream `image_metadata` preserves structured
+list-of-mapping blocks). Stages may span model families — img2img needs no
+shared latent family (unlike the refiner slot).
 
 ### Video Generation (LTX 2.3)
 

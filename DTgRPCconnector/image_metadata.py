@@ -154,6 +154,13 @@ def normalize_metadata(metadata: Mapping[str, Any]) -> Dict[str, Any]:
         ):
             normalized[key] = [dict(v) for v in value if isinstance(v, Mapping)]
             continue
+        # Generic structured blocks (for example dtline's "chain" stage list):
+        # keep lists of mappings so multi-step provenance survives.
+        if isinstance(value, Sequence) and not isinstance(value, (str, bytes)):
+            items = [dict(v) for v in value if isinstance(v, Mapping)]
+            if items:
+                normalized[key] = items
+            continue
         if value is None or value == "":
             continue
         if isinstance(value, (str, int, float, bool)):

@@ -840,6 +840,226 @@ def cmd_moodboard(args: argparse.Namespace, config_loader: ConfigLoader) -> int:
         client.close()
 
 
+def _parse_stage_spec(spec: str) -> dict:
+    """Parse 'MODEL[:STEPS[:PRESET[:STRENGTH]]]' into a stage dict.
+
+    Model display names and preset names must not contain ':' (filenames
+    never do). Empty segments are treated as omitted.
+    """
+    parts = spec.split(":")
+    model = parts[0].strip()
+    if not model:
+        raise ValueError(f"stage has no model: {spec!r}")
+    stage = {"model": model, "steps": None, "preset": None, "strength": None}
+    if len(parts) > 1 and parts[1].strip():
+        stage["steps"] = int(parts[1])
+    if len(parts) > 2 and parts[2].strip():
+        stage["preset"] = parts[2].strip()
+    if len(parts) > 3 and parts[3].strip():
+        stage["strength"] = float(parts[3])
+    return stage
+
+
+def cmd_chain(args: argparse.Namespace, config_loader: ConfigLoader) -> int:
+    """Text-to-image, then img2img through successive models (same prompt/seed)."""
+    if not args.quiet and not args.json:
+        print("Chaining models...")
+        print(f"Prompt: {args.prompt}")
+        if args.verbose:
+            print(SERVER_WARNING)
+
+    cfg = config_loader.load()
+    server = args.server or cfg.server
+    insecure = args.insecure if args.insecure is not None else cfg.insecure
+    verify_ssl = args.verify_ssl if args.verify_ssl is not None else cfg.verify_ssl
+    ssl_cert_path = args.ssl_cert or cfg.ssl_cert_path
+    output_dir = args.output_dir or cfg.output_dir
+
+    try:
+        stages = [_parse_stage_spec(s) for s in args.stage]
+    except (ValueError, TypeError) as e:
+        print(f"ERROR: invalid --stage: {e}", file=sys.stderr)
+        return 1
+    if len(stages) < 2:
+        print("ERROR: chain needs at least two --stage entries", file=sys.stderr)
+        return 1
+
+    pm = PresetManager()
+    width, height = _resolve_aspect_ratio(args, config_loader)
+
+    negative_prompt = ""
+    if args.negative_prompt:
+        negative_prompt = args.negative_prompt
+    elif args.negative_preset:
+        np_obj = pm.get_negative_prompt(args.negative_preset)
+        if np_obj:
+            negative_prompt = np_obj.negative_prompt
+
+    # Validate presets before spending any GPU time
+    for st in stages:
+        if st["preset"] and not pm.get_preset(st["preset"]):
+            print(f"ERROR: Preset not found: {st['preset']}", file=sys.stderr)
+            return 1
+
+    if args.dry_run:
+        print("Dry run - chain configuration is valid:")
+        print(f"  Server: {server}")
+        print(f"  Size: {width}x{height}")
+        for idx, st in enumerate(stages):
+            preset = pm.get_preset(st["preset"]) if st["preset"] else None
+            steps = st["steps"] or (preset.recommended_steps if preset else cfg.steps)
+            kind = "t2i" if idx == 0 else "i2i"
+            print(f"  stage {idx + 1} ({kind}): {st['model']} | steps={steps}"
+                  f" | preset={st['preset'] or '-'}"
+                  + ("" if idx == 0 else f" | strength={st['strength'] or args.strength}"))
+        return 0
+
+    client = DtlineClient(
+        server=server,
+        insecure=insecure,
+        verify_ssl=verify_ssl,
+        ssl_cert_path=ssl_cert_path,
+    )
+
+    try:
+        prev_path = None
+        stage_results = []
+        final_metadata = {}
+        for idx, st in enumerate(stages):
+            preset = pm.get_preset(st["preset"]) if st["preset"] else None
+            steps = st["steps"] or (preset.recommended_steps if preset else cfg.steps)
+            cfg_value = preset.recommended_cfg if preset else cfg.cfg
+            sampler = preset.sampler if preset else cfg.scheduler
+            shift = preset.shift if preset else 1.0
+            clip_skip = preset.clip_skip if preset else 1
+            seed_mode = preset.seed_mode if preset else 2
+            tea_cache = preset.tea_cache if preset else False
+            preset_loras = [
+                (l.get("file", l.get("name", "")), l.get("weight", 1.0))
+                for l in (preset.loras if preset else [])
+            ]
+            is_final = idx == len(stages) - 1
+            target_name = args.output if (is_final and args.output) else None
+
+            if idx == 0:
+                paths, meta = client.generate(
+                    prompt=args.prompt,
+                    model=st["model"],
+                    steps=steps,
+                    cfg=cfg_value,
+                    scheduler=sampler,
+                    width=width,
+                    height=height,
+                    seed=args.seed,
+                    negative_prompt=negative_prompt,
+                    loras=preset_loras or None,
+                    shift=shift,
+                    clip_skip=clip_skip,
+                    seed_mode=seed_mode,
+                    tea_cache=tea_cache,
+                    hires_fix=preset.hires_fix if preset else False,
+                    hires_fix_start_width=preset.hires_fix_start_width if preset else 0,
+                    hires_fix_start_height=preset.hires_fix_start_height if preset else 0,
+                    hires_fix_strength=preset.hires_fix_strength if preset else 0.7,
+                    expand_prompt_to_json=preset.expand_prompt_to_json if preset else False,
+                    verbose=args.verbose,
+                    output_dir=output_dir,
+                    output_name=target_name,
+                    preset_name=st["preset"],
+                )
+            else:
+                strength = st["strength"] if st["strength"] is not None else args.strength
+                paths, meta = client.edit(
+                    input_image=str(prev_path),
+                    instruction=args.prompt,
+                    model=st["model"],
+                    steps=steps,
+                    cfg=cfg_value,
+                    scheduler=sampler,
+                    strength=strength,
+                    seed=args.seed,
+                    negative_prompt=negative_prompt,
+                    loras=preset_loras or None,
+                    shift=shift,
+                    clip_skip=clip_skip,
+                    seed_mode=seed_mode,
+                    tea_cache=tea_cache,
+                    resolution_dependent_shift=preset.resolution_dependent_shift if preset else False,
+                    verbose=args.verbose,
+                    output_dir=output_dir,
+                    output_name=target_name,
+                    preset_name=st["preset"],
+                )
+
+            prev_path = paths[-1]
+            final_metadata = meta
+            stage_results.append(
+                {
+                    "stage": idx + 1,
+                    "model": st["model"],
+                    "model_file": meta.get("model_file"),
+                    "preset": st["preset"],
+                    "steps": meta.get("steps"),
+                    "strength": meta.get("strength"),
+                    "path": str(paths[-1]),
+                }
+            )
+            if not args.quiet and not args.json:
+                print(f"  stage {idx + 1}: {st['model']} -> {paths[-1]}")
+
+        # Record the whole chain in the final image's metadata (dtline chunk +
+        # Draw Things Comment), keeping the last stage's own fields.
+        final_metadata = dict(final_metadata)
+        final_metadata["chain"] = stage_results
+        from PIL import Image as _PILImage
+
+        final_img = _PILImage.open(prev_path)
+        DtlineClient._save_png_with_metadata(final_img, prev_path, final_metadata)
+
+        output_paths = [prev_path]
+        if args.json:
+            output = GenerationOutput(
+                success=True,
+                images=[
+                    {
+                        "path": str(p),
+                        "bytes": p.stat().st_size,
+                        "seed": final_metadata.get("seed"),
+                    }
+                    for p in output_paths
+                ],
+                metadata=final_metadata,
+            )
+            output.print_json()
+        else:
+            output = GenerationOutput(success=True)
+            output.images = [
+                {
+                    "path": str(p),
+                    "bytes": p.stat().st_size,
+                    "seed": final_metadata.get("seed"),
+                }
+                for p in output_paths
+            ]
+            output.metadata = final_metadata
+            output.print_human(verbose=args.verbose)
+
+        return 0
+
+    except DtlineError as e:
+        if args.json:
+            import json
+
+            print(json.dumps(e.to_dict(), indent=2))
+        else:
+            print(f"ERROR: {e.message}", file=sys.stderr)
+            if e.details:
+                print(f"  {e.details}", file=sys.stderr)
+        return 1
+    finally:
+        client.close()
+
+
 def main(argv: list[str] | None = None) -> int:
     parser = argparse.ArgumentParser(
         prog="dtline",
@@ -1073,6 +1293,48 @@ def main(argv: list[str] | None = None) -> int:
         "--quiet", action="store_true", help="Suppress progress output"
     )
     moodboard_parser.set_defaults(func=cmd_moodboard)
+
+    # Chain subcommand: t2i then successive img2img stages
+    chain_parser = subparsers.add_parser(
+        "chain",
+        help="Generate, then img2img through other models (same prompt and seed)",
+        description=(
+            "Text-to-image with the first stage model, then pass the result as "
+            "img2img input to each following stage (same prompt and seed). "
+            "Stage format: MODEL[:STEPS[:PRESET[:STRENGTH]]]. "
+            f"{SERVER_WARNING}"
+        ),
+    )
+    chain_parser.add_argument("prompt", help="Prompt used for every stage")
+    chain_parser.add_argument(
+        "--stage",
+        action="append",
+        required=True,
+        help="MODEL[:STEPS[:PRESET[:STRENGTH]]] — repeat; first is text-to-image, rest are img2img",
+    )
+    chain_parser.add_argument(
+        "--strength",
+        type=float,
+        default=0.75,
+        help="img2img strength for stages after the first (default 0.75; per-stage override in --stage)",
+    )
+    chain_parser.add_argument("--aspect-ratio", help="Aspect ratio for stage 1 (e.g., 3:4)")
+    chain_parser.add_argument("--width", type=int, help="Stage 1 width")
+    chain_parser.add_argument("--height", type=int, help="Stage 1 height")
+    chain_parser.add_argument("--seed", type=int, help="Seed for every stage")
+    chain_parser.add_argument("--negative-prompt", help="Negative prompt")
+    chain_parser.add_argument("--negative-preset", help="Negative prompt preset name")
+    chain_parser.add_argument("--output", help="Final stage output filename or path")
+    chain_parser.add_argument("--output-dir", help="Output directory")
+    chain_parser.add_argument("--insecure", action="store_true", help="Disable TLS")
+    chain_parser.add_argument("--verify-ssl", action="store_true", help="Verify TLS certificates")
+    chain_parser.add_argument("--ssl-cert", help="Path to root CA certificate")
+    chain_parser.add_argument("--server", help="gRPC server address")
+    chain_parser.add_argument("--json", action="store_true", default=False, help="JSON output")
+    chain_parser.add_argument("--dry-run", action="store_true", help="Validate stages without generating")
+    chain_parser.add_argument("--verbose", action="store_true", help="Verbose output")
+    chain_parser.add_argument("--quiet", action="store_true", help="Suppress progress output")
+    chain_parser.set_defaults(func=cmd_chain)
 
     args = parser.parse_args(argv)
     config_loader = ConfigLoader()

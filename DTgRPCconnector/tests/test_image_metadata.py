@@ -198,6 +198,28 @@ class ImageMetadataTests(unittest.TestCase):
                     {"num_ctx": 4096, "top_p": 0.9},
                 )
 
+    def test_structured_blocks_survive_normalization(self):
+        """List-of-mapping extras (e.g. a multi-stage 'chain') are preserved."""
+        meta = normalize_metadata(
+            {
+                "prompt": "p",
+                "chain": [
+                    {"stage": 1, "model_file": "a.ckpt", "steps": 10, "strength": None},
+                    {"stage": 2, "model_file": "b.ckpt", "steps": 20, "strength": 0.6},
+                ],
+            }
+        )
+        self.assertEqual([s["stage"] for s in meta["chain"]], [1, 2])
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "chain.png"
+            Image.new("RGB", (2, 2)).save(
+                path, "PNG", pnginfo=pnginfo_from_metadata(meta)
+            )
+            with Image.open(path) as img:
+                comment = json.loads(img.info["Comment"])
+                self.assertEqual(len(comment["chain"]), 2)
+                self.assertEqual(comment["chain"][1]["strength"], 0.6)
+
 
 if __name__ == "__main__":
     unittest.main(verbosity=2)

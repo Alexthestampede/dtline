@@ -242,6 +242,32 @@ dtline edit photo.png "add oil painting effect" \
   --strength 0.75  # Works for standard img2img
 ```
 
+### Chained Models (Automated img2img)
+
+Generate with one model, then pass the result through other models as img2img —
+useful for cross-family looks (composition from one family, rendering from
+another). Every stage uses the same prompt and seed; each stage can have its
+own preset and step count.
+
+```bash
+dtline chain "<prompt>" \
+  --stage "<model-a>:<steps>[:<preset>[:<strength>]]" \
+  --stage "<model-b>:<steps>[:<preset>[:<strength>]]" \
+  [--strength 0.75] [--seed N] [--aspect-ratio 3:4] [--output final.png]
+```
+
+- Stage 1 is text-to-image; every later stage is img2img from the previous
+  stage's output.
+- `--strength` (default 0.75) applies to img2img stages; a per-stage strength
+  in the fourth field overrides it.
+- Presets supply CFG/sampler/shift/LoRAs for that stage; an explicit step count
+  in the stage always wins.
+- Intermediate images are kept. The final PNG records the whole chain as a
+  `chain` block (stage, model_file, steps, strength, path) in both the `dtline`
+  JSON chunk and the Draw Things `Comment` chunk.
+- Stages may come from different model families — img2img does not require a
+  shared latent family (that constraint applies to the refiner feature).
+
 ### Video Generation (LTX 2.3)
 
 Generate video with synchronized audio. Requires the `video` extra
