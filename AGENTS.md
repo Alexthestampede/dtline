@@ -145,6 +145,17 @@ Must specify `--clip-skip 2` or model crashes:
 dtline generate "1girl" --model "Wendigo2 (8-bit)" --preset "Pony/SDXL (Official)" --clip-skip 2
 ```
 
+### Refiner / Mid-Run Model Switch
+
+`--refiner-model` + `--refiner-start` map to flatbuffer slots 28/38
+(`refiner_model`, `refiner_start`). `refiner_start` is the fraction of steps
+the BASE runs before switching (default 0.85). The server accepts ANY
+checkpoint filename in the refiner slot — cross-model switching works as a
+style change, but base and refiner must share a latent family (compare the
+`version` field from `dtline info`, same rule as LoRAs). Preset keys
+`refinerModel`/`refinerStart` flow through `Preset.refiner_model` /
+`Preset.refiner_start`; runs record both in the `dtline` PNG metadata chunk.
+
 ### Video Generation (LTX 2.3)
 
 Video models set `num_frames` in their preset. When `num_frames > 1`, dtline uses
